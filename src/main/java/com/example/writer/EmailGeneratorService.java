@@ -1,14 +1,13 @@
 package com.example.writer;
 
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
+import reactor.core.publisher.Mono;
 
-import java.sql.Array;
-import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -16,7 +15,7 @@ import java.util.Map;
 public class EmailGeneratorService {
     private final WebClient webClient;
     @Value("${gemini.api.url}")
-    private String url;
+    private String apiUrl;
     @Value("${gemini.api.key}")
     private String apiKey;
 
@@ -24,41 +23,34 @@ public class EmailGeneratorService {
         this.webClient = webClientBuilder.build();
     }
 
-    public String generateEmailContent(EmailRequest emailRequest){
-
-        // Prompt
-        String prompt = buildPrompt(emailRequest);
-
-        // Request body
-        Map<String, Object> requestBody= Map.of(
-                "contents",  List.of(
-                        Map.of("parts", List.of(
-                                Map.of("text", prompt)
+    public String generateEmailReply(EmailRequest emailRequest) {
+        String prompt = generatePrompt(emailRequest);
+        Map<String, Object> requestBody = Map.of(
+                "contents", List.of(Map.of(
+                        "parts", List.of(Map.of(
+                                "text", prompt
                         ))
-                ));
-        // Make a request
+                ))
+        );
+
         String response = webClient.post()
-                .uri(url)
-                .header("Content-type", "application/json")
+                .uri(apiUrl)
+                .header("Content-Type", "application/json")
                 .header("x-goog-api-key", apiKey)
                 .bodyValue(requestBody)
                 .retrieve()
                 .bodyToMono(String.class)
                 .block();
-
-
-        // return a response
-        return extractResponse(response);
+        return extractResponseContent(response);
 
 
     }
 
-    private String extractResponse(String response) {
+    private String extractResponseContent(String response){
         try {
             ObjectMapper mapper = new ObjectMapper();
-            JsonNode rootNode = mapper.readTree(response);
-
-            return rootNode
+            JsonNode root = mapper.readTree(response);
+            return root
                     .get("candidates")
                     .get(0)
                     .get("content")
@@ -66,21 +58,19 @@ public class EmailGeneratorService {
                     .get(0)
                     .get("text")
                     .asText();
-
         } catch (Exception e) {
-            return "Error processing reqeuest : " + e.getMessage();
+            return "Error extracting response content " + e.getMessage();
         }
     }
-
-    private String buildPrompt(EmailRequest emailRequest) {
+    private String generatePrompt(EmailRequest emailRequest) {
         StringBuilder prompt = new StringBuilder();
-        prompt.append("Write a professional email reply for the following content. Do not generate the subject.");
-        prompt.append(emailRequest.getContent());
-        if(emailRequest.getTone() != null && !emailRequest.getContent().isEmpty()){
-            prompt.append("Use a ").append(emailRequest.getTone()).append(" tone.");
+
+        prompt.append("Write me a professional email reply for the following content. Don't make subject for the email.\n");
+        prompt.append("The Content: ").append(emailRequest.getContent());
+        if(emailRequest.getTone() != null && !emailRequest.getTone().isEmpty()){
+            prompt.append("\nUse the ").append(emailRequest.getTone()).append(" tone.\n");
         }
-        prompt.append("\nOriginal Content: \n");
-        prompt.append(emailRequest.getContent());
+
         return prompt.toString();
     }
 
