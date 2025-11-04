@@ -1,12 +1,10 @@
 package com.example.writer;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.reactive.function.client.WebClient;
-import reactor.core.publisher.Mono;
 
 import java.util.List;
 import java.util.Map;
@@ -66,7 +64,7 @@ public class EmailGeneratorService {
         StringBuilder prompt = new StringBuilder();
 
         prompt.append("Write me a professional email reply for the following content. Don't make subject for the email.\n");
-        prompt.append("The Content: ").append(emailRequest.getContent());
+        prompt.append("The Content: ").append(emailRequest.getEmailContent());
         if(emailRequest.getTone() != null && !emailRequest.getTone().isEmpty()){
             prompt.append("\nUse the ").append(emailRequest.getTone()).append(" tone.\n");
         }
